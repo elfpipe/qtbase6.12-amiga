@@ -1,7 +1,9 @@
 export PKG_CONFIG_PATH="/opt/ppc-amigaos/ppc-amigaos/SDK/local/clib4/lib/pkgconfig:/opt/ppc-amigaos/ppc-amigaos/SDK/clib4/lib/pkgconfig"
+ln -s /opt/ppc-amigaos/ppc-amigaos /usr/ppc-amigaos
+ln -s /opt/ppc-amigaos/ppc-amigaos/SDK /SDK
 cmake \
 -G "Unix Makefiles" \
--DCMAKE_TOOLCHAIN_FILE="/home/elfpipe2/code/qt6.12/qtbase6.12-amiga/toolchain-amigaos4-clib4.cmake" \
+-DCMAKE_TOOLCHAIN_FILE="/opt/code/qt6.12/qtbase6.12-amiga/cmake/platforms/Platform/toolchain-amigaos4-clib4.cmake" \
 -DCMAKE_MAKE_PROGRAM=/usr/bin/make \
 -DCMAKE_INSTALL_PREFIX="/qt6-amiga" \
 -DQT_INSTALL_PREFIX="/qt6-amiga" \
@@ -30,6 +32,8 @@ cmake \
 -DQT_FEATURE_sql_odbc=OFF \
 -DQT_FEATURE_system_sqlite=ON \
 -DQT_FEATURE_qml_debug=OFF \
+-DOPENGL_INCLUDE_DIR="/opt/ppc-amigaos/ppc-amigaos/SDK/local/common/include" \
+-DOPENGL_gl_LIBRARY="/opt/ppc-amigaos/ppc-amigaos/SDK/local/common/lib/libGL.a" \
 -DBUILD_SHARED_LIBS=ON \
 -DQT_BUILD_TOOLS_WHEN_CROSSCOMPILING=OFF \
 -DINSTALL_QMLDIR=/qt6-amiga/qml \

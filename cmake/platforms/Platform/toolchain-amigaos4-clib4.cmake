@@ -15,12 +15,12 @@ set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
 
 # Try-compile shouldn’t try to run target binaries
-set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+# set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 
 # Amiga C runtime (be consistent)
 set(CMAKE_C_FLAGS_INIT   "-mlongcall -mcrt=clib4 -athread=native -Wno-ignored-attributes")
 set(CMAKE_CXX_FLAGS_INIT "-mlongcall -mcrt=clib4 -athread=native -Wno-ignored-attributes")
-set(CMAKE_EXE_LINKER_FLAGS "-mlongcall -mcrt=clib4 -athread=native -Wl,-Bstatic")
+set(CMAKE_EXE_LINKER_FLAGS "-mlongcall -mcrt=clib4 -athread=native") # -Wl,-Bstatic")
 
 # Force a single absolute RPATH for all executables
 set(CMAKE_INSTALL_RPATH "/qt6-amiga/lib")
@@ -51,13 +51,16 @@ set(AMIGA 1)
 list(APPEND CMAKE_PREFIX_PATH
   "${CLIB4_SYSROOT}/clib4"
   "${CLIB4_SYSROOT}/local/clib4"
+  "${CLIB4_SYSROOT}/local/common"
 )
 
 list(APPEND CMAKE_LIBRARY_PATH
   "${CLIB4_SYSROOT}/clib4/lib"
   "${CLIB4_SYSROOT}/local/clib4/lib"
+  "${CLIB4_SYSROOT}/local/common/lib"
 )
 list(APPEND CMAKE_INCLUDE_PATH
   "${CLIB4_SYSROOT}/clib4/include"
   "${CLIB4_SYSROOT}/local/clib4/include"
+  "${CLIB4_SYSROOT}/local/common/include"
 )

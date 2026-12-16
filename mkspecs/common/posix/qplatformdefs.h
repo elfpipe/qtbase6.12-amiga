@@ -12,6 +12,10 @@
 #endif
 #include <sys/stat.h>
 
+#ifdef __amigaos4__
+#  include <unistd.h>
+#endif
+
 #if defined(QT_USE_XOPEN_LFS_EXTENSIONS) && defined(QT_LARGEFILE_SUPPORT)
 
 #define QT_STATBUF              struct stat64
