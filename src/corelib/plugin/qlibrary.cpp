@@ -647,7 +647,7 @@ bool QLibrary::isLibrary(const QString &fileName)
 # elif defined(Q_OS_DARWIN)
         "so"_L1,
         "bundle"_L1,
-# elif defined(Q_OS_UNIX)
+# elif defined(Q_OS_UNIX) || defined(__amigaos4__)
         "so"_L1,
 # endif
     }; // candidates

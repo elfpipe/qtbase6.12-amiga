@@ -197,12 +197,20 @@ int QThreadPipe::check(const pollfd &pfd)
 
 QEventDispatcherUNIXPrivate::QEventDispatcherUNIXPrivate()
 {
+#ifdef __amigaos4__
+    wakeupSignal = IExec->AllocSignal(-1);
+    me = IExec->FindTask(0);
+#else
     if (Q_UNLIKELY(threadPipe.init() == false))
         qFatal("QEventDispatcherUNIXPrivate(): Cannot continue without a thread pipe");
+#endif
 }
 
 QEventDispatcherUNIXPrivate::~QEventDispatcherUNIXPrivate()
 {
+#ifdef __amigaos4__
+    IExec->FreeSignal(wakeupSignal);
+#endif
     // cleanup timers
     timerList.clearTimers();
 }
@@ -456,6 +464,11 @@ bool QEventDispatcherUNIX::processEvents(QEventLoop::ProcessEventsFlags flags)
     if (d->interrupt.loadRelaxed())
         return false;
 
+#ifdef __amigaos4__
+    unsigned int listenSignals = 0;
+    listenSignals |= 1 << d->wakeupSignal;
+#endif
+
     QDeadlineTimer deadline;
     if (canWait) {
         if (include_timers) {
@@ -481,7 +494,11 @@ bool QEventDispatcherUNIX::processEvents(QEventLoop::ProcessEventsFlags flags)
     d->pollfds.append(d->threadPipe.prepare());
 
     int nevents = 0;
+#ifdef __amigaos4__
+    switch (qt_safe_poll(d->pollfds.data(), d->pollfds.size(), deadline, &listenSignals)) {
+#else
     switch (qt_safe_poll(d->pollfds.data(), d->pollfds.size(), deadline)) {
+#endif
     case -1:
         qErrnoWarning("qt_safe_poll");
 #if defined(Q_OS_VXWORKS) && defined(EDOOM)
@@ -496,7 +513,9 @@ bool QEventDispatcherUNIX::processEvents(QEventLoop::ProcessEventsFlags flags)
     case 0:
         break;
     default:
+#ifndef __amigaos4__
         nevents += d->threadPipe.check(d->pollfds.takeLast());
+#endif
         if (include_notifiers)
             nevents += d->activateSocketNotifiers();
         break;
@@ -529,7 +548,11 @@ void QEventDispatcherUNIX::wakeUp()
 {
     Q_D(QEventDispatcherUNIX);
     d->wakeUpCalledDuringProcessEvents.storeRelaxed(1);
+#ifdef __amigaos4__
+    IExec->Signal(d->me, 1 << d->wakeupSignal);
+#else
     d->threadPipe.wakeUp();
+#endif
 }
 
 void QEventDispatcherUNIX::interrupt()

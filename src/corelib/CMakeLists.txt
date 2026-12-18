@@ -440,6 +440,11 @@ set_property(TARGET Core APPEND PROPERTY COMPATIBLE_INTERFACE_STRING QT_COORD_TY
 # Aka if the feature is enabled, publicly link against the threading library.
 # This also ensures the link flag is in the .prl file.
 if(QT_FEATURE_thread)
+    if(AMIGA)
+        # add_library(mylib INTERFACE)
+        # target_link_libraries(mylib INTERFACE pthread)
+        target_link_libraries(Threads::Threads INTERFACE pthread)
+    endif()
     target_link_libraries(Platform INTERFACE Threads::Threads)
 endif()
 
@@ -1206,7 +1211,7 @@ qt_internal_extend_target(Core CONDITION QT_FEATURE_filesystemiterator AND WIN32
         io/qfilesystemiterator_win.cpp
 )
 
-qt_internal_extend_target(Core CONDITION QT_FEATURE_process AND UNIX
+qt_internal_extend_target(Core CONDITION QT_FEATURE_process AND UNIX AND NOT AMIGA
     SOURCES
         ../3rdparty/forkfd/forkfd.h
         io/forkfd_qt.c
@@ -1416,7 +1421,7 @@ qt_internal_extend_target(Core CONDITION QT_FEATURE_posix_shm AND UNIX
     LIBRARIES
         WrapRt::WrapRt
 )
-qt_internal_extend_target(Core CONDITION QT_FEATURE_sysv_shm
+qt_internal_extend_target(Core CONDITION QT_FEATURE_sysv_shm AND NOT AMIGA
     SOURCES
         ipc/qsharedmemory_systemv.cpp
 )
@@ -1426,7 +1431,7 @@ qt_internal_extend_target(Core CONDITION QT_FEATURE_posix_sem
     LIBRARIES
         WrapRt::WrapRt
 )
-qt_internal_extend_target(Core CONDITION QT_FEATURE_sysv_sem
+qt_internal_extend_target(Core CONDITION QT_FEATURE_sysv_sem AND NOT AMIGA
     SOURCES
         ipc/qsystemsemaphore_systemv.cpp
 )
@@ -1643,6 +1648,12 @@ qt_internal_extend_target(Core CONDITION QT_FEATURE_ctf
     PLUGIN_TYPES
         tracing
 )
+
+qt_internal_extend_target(Core CONDITION AMIGA
+    SOURCES
+        amigaos_init.c
+)
+
 
 # This file is included by qmutex.cpp
 set_source_files_properties(

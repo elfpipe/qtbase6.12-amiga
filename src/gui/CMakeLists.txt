@@ -1205,6 +1205,10 @@ elseif(UIKIT)
         "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/PrivacyInfo.xcprivacy")
 endif()
 
+qt_internal_extend_target(Gui CONDITION AMIGA
+    SOURCES
+        amiga_mesa.cpp
+)
 
 qt_internal_add_optimize_full_flags()
 

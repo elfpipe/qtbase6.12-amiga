@@ -427,7 +427,12 @@ void generateStackTrace(quintptr ip)
     // Note: POSIX.1-2001 still has fork() in the list of async-safe functions,
     // but in a future edition, it might be removed. It would be safer to wake
     // up a babysitter thread to launch the debugger.
-    pid_t pid = fork();
+    pid_t pid;
+#ifndef __amigaos4__
+    pid = fork();
+#else
+    return;
+#endif
     if (pid == 0) {
         // child process
         (void) dup2(STDERR_FILENO, STDOUT_FILENO); // redirect stdout to stderr
@@ -747,7 +752,7 @@ int FatalSignalHandler::setupAlternateStack()
 {
     // tvOS/watchOS both define SA_ONSTACK (in sys/signal.h) but mark sigaltstack() as
     // unavailable (__WATCHOS_PROHIBITED __TVOS_PROHIBITED in signal.h)
-#  if defined(SA_ONSTACK) && !defined(Q_OS_TVOS) && !defined(Q_OS_WATCHOS)
+#  if defined(SA_ONSTACK) && !defined(Q_OS_TVOS) && !defined(Q_OS_WATCHOS) && !defined(__amigaos4__)
     // Let the signal handlers use an alternate stack
     // This is necessary if SIGSEGV is to catch a stack overflow
     auto r = alternateStackSize();
@@ -775,7 +780,7 @@ int FatalSignalHandler::setupAlternateStack()
 
 void FatalSignalHandler::freeAlternateStack()
 {
-#  if defined(SA_ONSTACK) && !defined(Q_OS_TVOS) && !defined(Q_OS_WATCHOS)
+#  if defined(SA_ONSTACK) && !defined(Q_OS_TVOS) && !defined(Q_OS_WATCHOS) && !defined(__amigaos4__)
     if (alternateStackBase != MAP_FAILED) {
         stack_t stack = {};
         stack.ss_flags = SS_DISABLE;
@@ -787,6 +792,7 @@ void FatalSignalHandler::freeAlternateStack()
 
 void actionHandler(int signum, siginfo_t *info, void *ucontext)
 {
+#ifndef __amigaos4__
     writeToStderr("Received signal ", asyncSafeToString(signum),
                   " (SIG", signalName(signum), ")");
 
@@ -826,6 +832,7 @@ void actionHandler(int signum, siginfo_t *info, void *ucontext)
         // signal is blocked, so it'll be delivered when we return
         return;
     }
+#endif //__amigaos4__
 
     // we shouldn't reach here!
     std::abort();

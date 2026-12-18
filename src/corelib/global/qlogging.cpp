@@ -1551,7 +1551,7 @@ backtraceFramesForLogMessage(int frameCount,
     // This code is protected by QMessagePattern::mutex so it is thread safe on all compilers
     static const QRegularExpression rx(QStringLiteral("^(?:[^(]*/)?([^(/]+)\\(([^+]*)(?:[\\+[a-f0-9x]*)?\\) \\[[a-f0-9x]*\\]$"));
 
-    auto decodeFrame = [&](void *&addr) -> DecodedFrame {
+    auto decodeFrame = [&](void *addr) -> DecodedFrame {
         auto cleanup = [](auto *p) { free(p); };
         auto strings =
             std::unique_ptr<char *, decltype(cleanup)>(backtrace_symbols(&addr, 1), cleanup);

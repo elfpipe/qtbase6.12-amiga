@@ -45,7 +45,7 @@
 #  include <paths.h>
 #endif
 
-#if QT_CONFIG(process)
+#if QT_CONFIG(process) && !defined(__amigaos4__)
 #include <forkfd.h>
 #endif
 
@@ -357,7 +357,8 @@ struct QChildProcess
 
     template <typename Lambda> int doFork(Lambda &&childLambda)
     {
-        pid_t pid;
+        pid_t pid = 0;
+#ifndef __amigaos4__
         if (isUsingVfork) {
             QT_IGNORE_DEPRECATIONS(pid = vfork();)
         } else {
@@ -365,13 +366,16 @@ struct QChildProcess
         }
         if (pid == 0)
             _exit(childLambda());
+#endif
         return pid;
     }
 
     int startChild(pid_t *pid)
     {
+#ifndef __amigaos4__
         int ffdflags = FFD_CLOEXEC | (isUsingVfork ? 0 : FFD_USE_FORK);
         return ::vforkfd(ffdflags, pid, &QChildProcess::startProcess, this);
+#endif
     }
 
 private:
@@ -988,12 +992,14 @@ void QChildProcess::startProcess() const noexcept
         restoreSignalMask();
     }
 
+#ifndef __amigaos4__
     // execute the process
     if (!envp.pointers)
         qt_safe_execv(argv[0], argv);
     else
         qt_safe_execve(argv[0], argv, envp);
     failChildProcess(d, "execve", errno);
+#endif
 }
 
 bool QProcessPrivate::processStarted(QString *errorMessage)
@@ -1317,6 +1323,7 @@ bool QProcessPrivate::waitForFinished(const QDeadlineTimer &deadline)
 
 void QProcessPrivate::waitForDeadChild()
 {
+#ifndef __amigaos4__
     Q_ASSERT(forkfd != -1);
 
     // read the process information from our fd
@@ -1338,6 +1345,7 @@ void QProcessPrivate::waitForDeadChild()
     qDebug() << "QProcessPrivate::waitForDeadChild() dead with exitCode"
              << exitCode << ", crashed?" << (info.code != CLD_EXITED);
 #endif
+#endif //__amigaos4__
 }
 
 bool QProcessPrivate::startDetached(qint64 *pid)
@@ -1400,9 +1408,11 @@ bool QProcessPrivate::startDetached(qint64 *pid)
     ChildError childStatus;
     ssize_t startResult = qt_safe_read(startedPipe[0], &childStatus, sizeof(childStatus));
 
+#ifndef __amigaos4__
     // reap the intermediate child
     int result;
     qt_safe_waitpid(childPid, &result, 0);
+#endif
 
     bool success = (startResult == 0);  // nothing written -> no error
     if (success && pid) {

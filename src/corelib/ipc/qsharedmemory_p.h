@@ -98,6 +98,7 @@ public:
     int hand = -1;
 };
 
+#ifndef __amigaos4__
 class QSharedMemorySystemV
 {
 public:
@@ -141,6 +142,7 @@ public:
 
     Qt::HANDLE hand = nullptr;
 };
+#endif __amigaos4__
 
 class Q_AUTOTEST_EXPORT QSharedMemoryPrivate : public QObjectPrivate
 {
@@ -168,10 +170,16 @@ public:
         Backend() {}
         ~Backend() {}
         QSharedMemoryPosix posix;
+#ifndef __amigaos4__
         QSharedMemorySystemV sysv;
         QSharedMemoryWin32 win32;
+#endif
     };
-    QtIpcCommon::IpcStorageVariant<&Backend::posix, &Backend::sysv, &Backend::win32> backend;
+    QtIpcCommon::IpcStorageVariant<&Backend::posix
+#ifndef __amigaos4__
+        , &Backend::sysv, &Backend::win32
+#endif
+    > backend;
 
     void constructBackend();
     void destructBackend();

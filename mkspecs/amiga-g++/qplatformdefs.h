@@ -39,6 +39,10 @@
 
 #ifndef QPLATFORMDEFS_H
 #define QPLATFORMDEFS_H
+#include <unistd.h>
+#include <dirent.h>
+#include <fcntl.h>
+#include <sys/types.h>
 
 #include "../common/posix/qplatformdefs.h"
 

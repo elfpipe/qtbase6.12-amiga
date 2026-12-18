@@ -18,8 +18,8 @@ set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
 # set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 
 # Amiga C runtime (be consistent)
-set(CMAKE_C_FLAGS_INIT   "-mlongcall -mcrt=clib4 -athread=native -Wno-ignored-attributes")
-set(CMAKE_CXX_FLAGS_INIT "-mlongcall -mcrt=clib4 -athread=native -Wno-ignored-attributes")
+set(CMAKE_C_FLAGS_INIT   "-fno-stack-protector -mlongcall -mcrt=clib4 -athread=native -Wno-ignored-attributes")
+set(CMAKE_CXX_FLAGS_INIT "-fno-stack-protector -mlongcall -mcrt=clib4 -athread=native -Wno-ignored-attributes")
 set(CMAKE_EXE_LINKER_FLAGS "-mlongcall -mcrt=clib4 -athread=native") # -Wl,-Bstatic")
 
 # Force a single absolute RPATH for all executables
@@ -38,6 +38,9 @@ set(CMAKE_SHARED_LIBRARY_RUNTIME_CXX_FLAG "${CMAKE_SHARED_LIBRARY_RUNTIME_C_FLAG
 set(CMAKE_SHARED_LIBRARY_RPATH_LINK_CXX_FLAG "${CMAKE_SHARED_LIBRARY_RPATH_LINK_C_FLAG}")
 set(CMAKE_SHARED_LIBRARY_SONAME_CXX_FLAG "${CMAKE_SHARED_LIBRARY_SONAME_C_FLAG}")
 set(CMAKE_EXE_EXPORTS_CXX_FLAG "${CMAKE_EXE_EXPORTS_C_FLAG}")
+
+set(CMAKE_C_STANDARD_LIBRARIES   "-lauto" CACHE STRING "" FORCE)
+set(CMAKE_CXX_STANDARD_LIBRARIES "-lauto" CACHE STRING "" FORCE)
 
 # Disable Qt's own RPATH handling to prevent extra or relative entries
 set(QT_DISABLE_RPATH ON CACHE BOOL "Disable automatic Qt rpath handling." FORCE)
@@ -64,3 +67,24 @@ list(APPEND CMAKE_INCLUDE_PATH
   "${CLIB4_SYSROOT}/local/clib4/include"
   "${CLIB4_SYSROOT}/local/common/include"
 )
+
+# mesa
+set(MESA_LIBDIR "${CLIB4_SYSROOT}/local/common/lib/mesa")
+set(MESA_INCDIR "${CLIB4_SYSROOT}/local/common/include/mesa")
+
+set(CMAKE_C_FLAGS_INIT   "${CMAKE_C_FLAGS_INIT} -isystem ${MESA_INCDIR}")
+set(CMAKE_CXX_FLAGS_INIT "${CMAKE_CXX_FLAGS_INIT} -isystem ${MESA_INCDIR}")
+
+set(MESA_LIBDIR "${CLIB4_SYSROOT}/local/common/lib/mesa")
+set(MESA_INCDIR "${CLIB4_SYSROOT}/local/common/include/mesa")
+
+set(OPENGL_gl_LIBRARY "${MESA_LIBDIR}/libGL.a"      CACHE FILEPATH "" FORCE)
+set(OPENGL_INCLUDE_DIR "${MESA_INCDIR}"             CACHE PATH     "" FORCE)
+
+# so that find_library() and plain -lGL / -lGLESv2 also resolve
+list(APPEND CMAKE_LIBRARY_PATH "${MESA_LIBDIR}")
+
+# pkgconfig
+set(ENV{PKG_CONFIG_LIBDIR} "${CLIB4_SYSROOT}/local/clib4/lib/pkgconfig:${CLIB4_SYSROOT}/clib4/lib/pkgconfig")
+set(ENV{PKG_CONFIG_PATH} "")
+set(ENV{PKG_CONFIG_SYSROOT_DIR} "${CLIB4_SYSROOT}")

@@ -302,7 +302,7 @@ static inline int qt_safe_close(int fd)
 #define QT_CLOSE qt_safe_close
 
 // - VxWorks & iOS/tvOS/watchOS don't have processes
-#if QT_CONFIG(process)
+#if QT_CONFIG(process) && !defined(__amigaos4__)
 static inline int qt_safe_execve(const char *filename, char *const argv[],
                                  char *const envp[])
 {
@@ -370,6 +370,24 @@ union qt_semun {
     struct semid_ds *buf;       /* buffer for IPC_STAT, IPC_SET */
     unsigned short *array;      /* array for GETALL, SETALL */
 };
+
+#ifdef __amigaos4__ //enable listening
+Q_CORE_EXPORT int qt_safe_poll(struct pollfd *fds, nfds_t nfds, QDeadlineTimer deadline, uint32_t *listenSignals);
+
+// static inline int qt_poll_msecs(struct pollfd *fds, nfds_t nfds, int timeout, uint32_t *listenSignals)
+// {
+
+//     timespec ts, *pts = nullptr;
+
+//     if (timeout >= 0) {
+//         ts.tv_sec = timeout / 1000;
+//         ts.tv_nsec = (timeout % 1000) * 1000 * 1000;
+//         pts = &ts;
+//     }
+
+//     return qt_safe_poll(fds, nfds, pts, listenSignals);
+// }
+#endif
 
 QT_END_NAMESPACE
 

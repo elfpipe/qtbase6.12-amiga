@@ -533,6 +533,8 @@ static QString relocatablePrefixFromQt()
     // file system when resolving dependencies for for dlopen() calls. So that's
     // where libqt6core.so would be.
     prefixPath = QStringLiteral("/");
+#elif defined(__amigaos4__)
+    prefixPath = QString::fromLocal8Bit(QT_CONFIGURE_PREFIX_PATH);
 #elif QT_CONFIG(dlopen)
     Dl_info info;
     int result = dladdr(reinterpret_cast<void *>(&QLibraryInfo::isDebugBuild), &info);

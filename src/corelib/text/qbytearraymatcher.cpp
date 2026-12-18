@@ -258,7 +258,7 @@ qsizetype QtPrivate::findByteArray(QByteArrayView haystack, qsizetype from, QByt
     if (!l)
         return -1;
 
-#if QT_CONFIG(memmem)
+#if QT_CONFIG(memmem) && !defined(__amigaos4__)
     auto where = memmem(haystack0 + from, l - from, needle.data(), sl);
     return where ? static_cast<const char *>(where) - haystack0 : -1;
 #endif

@@ -18,6 +18,9 @@
 
 #include <private/qglobal_p.h>
 
+#ifdef __amigaos4__
+#undef __cpp_lib_memory_resource
+#endif
 #ifdef __cpp_lib_memory_resource
 #  include <unordered_set>
 #  include <memory_resource>

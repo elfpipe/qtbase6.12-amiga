@@ -142,6 +142,31 @@ int qt_safe_poll(struct pollfd *fds, nfds_t nfds, QDeadlineTimer deadline)
     return 0;
 }
 
+#ifdef __amigaos4__
+int qt_safe_poll(struct pollfd *fds, nfds_t nfds, QDeadlineTimer deadline, uint32_t *listenSignals)
+{
+    if (deadline.isForever()) {
+        // no timeout -> block forever
+        int ret;
+        QT_EINTR_LOOP(ret, ::waitpoll(fds, nfds, -1, listenSignals));
+        return ret;
+    }
+
+    using namespace std::chrono;
+    nanoseconds remaining = deadline.remainingTimeAsDuration();
+    // loop and recalculate the timeout as needed
+    do {
+        timespec ts = durationToTimespec(remaining);
+        const int ret = ::waitpoll(fds, nfds, timespecToMillisecs(&ts), listenSignals);
+        if (ret != -1 || errno != EINTR)
+            return ret;
+        remaining = deadline.remainingTimeAsDuration();
+    } while (remaining > 0ns);
+
+    return 0;
+}
+#endif //amiga
+
 #endif // QT_BOOTSTRAPPED
 
 QT_END_NAMESPACE

@@ -1362,6 +1362,22 @@ bool QFileSystemEngine::createLink(const QFileSystemEntry &source, const QFileSy
     return false;
 }
 
+#ifdef __amigaos4__
+
+bool QFileSystemEngine::supportsMoveFileToTrash()
+{
+    return false;
+}
+
+bool QFileSystemEngine::moveFileToTrash(const QFileSystemEntry &, QFileSystemEntry &,
+                                        QSystemError &error)
+{
+    error = QSystemError(ENOSYS, QSystemError::StandardLibraryError);
+    return false;
+}
+
+#else
+
 #if defined(QT_BOOTSTRAPPED) || !defined(AT_FDCWD) || defined(Q_OS_ANDROID) || !QT_CONFIG(datestring) || defined(Q_OS_VXWORKS)
 // bootstrapped tools don't need this, and we don't want QStorageInfo
 //static
@@ -1740,6 +1756,7 @@ bool QFileSystemEngine::moveFileToTrash(const QFileSystemEntry &source,
     return true;
 }
 #endif // !Q_OS_DARWIN && (!QT_BOOTSTRAPPED && AT_FDCWD && !Q_OS_ANDROID && QT_CONFIG(datestring))
+#endif // __amigaos4__
 
 //static
 bool QFileSystemEngine::copyFile(const QFileSystemEntry &source, const QFileSystemEntry &target, QSystemError &error)
@@ -1909,9 +1926,17 @@ bool QFileSystemEngine::setFileTime(int fd, const QDateTime &newDate, QFile::Fil
 
 QString QFileSystemEngine::homePath()
 {
+#if defined(__amigaos4__)
+	QString home = QFile::decodeName(qgetenv("QT_HOME"));
+	char *h = getenv("QT_HOME");
+	QDir dir(home);
+	if (!h || !dir.exists())
+		home = QString::fromLatin1("/qt6-amiga");
+#else
     QString home = qEnvironmentVariable("HOME");
     if (home.isEmpty())
         home = rootPath();
+#endif
     return QDir::cleanPath(home);
 }
 

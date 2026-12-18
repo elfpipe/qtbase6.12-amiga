@@ -25,6 +25,9 @@
 #if defined(Q_OS_MACOS)
 # include <private/qcore_mac_p.h>
 #endif
+#ifdef __amigaos4__
+# include <proto/dos.h>
+#endif
 
 QT_BEGIN_NAMESPACE
 
@@ -272,7 +275,20 @@ QString QFSFileEngine::currentPath(const QString &)
 QFileInfoList QFSFileEngine::drives()
 {
     QFileInfoList ret;
+#if defined(__amigaos4__)
+    const uint32 flags = LDF_VOLUMES | LDF_READ;
+    struct DosList *dl = IDOS->LockDosList(flags);
+
+    while ((dl = IDOS->NextDosEntry(dl, LDF_VOLUMES))) {
+        char name[256];
+        IDOS->CopyStringBSTRToC(dl->dol_Name, name, sizeof(name));
+        ret.append(QFileInfo(u'/' + QString::fromLocal8Bit(name)));
+    }
+
+    IDOS->UnLockDosList(flags);
+#else
     ret.append(QFileInfo(QFileSystemEngine::rootPath()));
+#endif
     return ret;
 }
 

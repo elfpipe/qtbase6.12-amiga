@@ -76,7 +76,7 @@ static constexpr inline uchar asciiLower(uchar c)
 */
 const void *qmemrchr(const void *s, int needle, size_t size) noexcept
 {
-#if QT_CONFIG(memrchr)
+#if QT_CONFIG(memrchr) && !defined(__amigaos4__)
     return memrchr(s, needle, size);
 #endif
     auto b = static_cast<const uchar *>(s);

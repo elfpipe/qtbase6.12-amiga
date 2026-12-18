@@ -1463,6 +1463,8 @@ private:
 #ifdef SYMLOOP_MAX
         // If defined, at runtime it can only be greater than this, so this is a safe bet:
         return SYMLOOP_MAX;
+#elif defined(__amigaos4__)
+        return 8;
 #else
         errno = 0;
         long result = sysconf(_SC_SYMLOOP_MAX);
