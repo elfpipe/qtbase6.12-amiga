@@ -10,6 +10,7 @@ qt_internal_add_plugin(QAmigaIntegrationPlugin
     OUTPUT_NAME amiga
     PLUGIN_TYPE platforms
     DEFAULT_IF ${QT_QPA_DEFAULT_PLATFORM} MATCHES amiga # special case
+    IN_LIST QT_QPA_PLATFORMS
     SOURCES
         main.cpp
         qamigacommon.h qamigacommon.cpp

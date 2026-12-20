@@ -48,11 +48,12 @@ QT_BEGIN_NAMESPACE
 QAmigaGLBackingStore::QAmigaGLBackingStore(QWindow *window)
     : QPlatformBackingStore(window)
     , m_context(new QOpenGLContext)
-    , m_device(0)
+    , m_device(nullptr)
 {
     m_context->setFormat(window->requestedFormat());
     m_context->setScreen(window->screen());
-    m_context->create();
+    if (!m_context->create())
+        qWarning("QAmigaGLBackingStore: could not create OpenGL context");
 }
 
 QAmigaGLBackingStore::~QAmigaGLBackingStore()
@@ -63,7 +64,7 @@ QAmigaGLBackingStore::~QAmigaGLBackingStore()
 
 QPaintDevice *QAmigaGLBackingStore::paintDevice()
 {
-    return m_device;
+    return m_device;     // may be null if beginPaint failed; Qt must not paint then
 }
 
 void QAmigaGLBackingStore::flush(QWindow *window, const QRegion &region, const QPoint &offset)
@@ -71,12 +72,18 @@ void QAmigaGLBackingStore::flush(QWindow *window, const QRegion &region, const Q
     Q_UNUSED(region);
     Q_UNUSED(offset);
 
+    if (!m_context->isValid() || !m_context->makeCurrent(window))
+        return;
     m_context->swapBuffers(window);
 }
 
 void QAmigaGLBackingStore::beginPaint(const QRegion &)
 {
-    m_context->makeCurrent(window());
+    if (!m_context->isValid() || !m_context->makeCurrent(window())) {
+        delete m_device;
+        m_device = nullptr;
+        return;
+    }
     if (!m_device || m_device->size() != window()->size()) {
         delete m_device;
         m_device = new QOpenGLPaintDevice(window()->size());

@@ -195,35 +195,52 @@ QPlatformInputContext *QAmigaIntegration::inputContext() const
 {
     return m_inputContext.data();
 }
-
 bool QAmigaIntegration::hasCapability(QPlatformIntegration::Capability cap) const
 {
     switch (cap) {
-    case ThreadedPixmaps: return true;
-    case MultipleWindows: return true;
-    case RhiBasedRendering: return true;
-    case RasterGLSurface: return true;
-    default: return QPlatformIntegration::hasCapability(cap);
+    case OpenGL:           return true;
+    case ThreadedOpenGL:   return false;  // set true only if you know it's safe
+    case RasterGLSurface:  return false;
+    case ThreadedPixmaps:  return false;
+    case WindowManagement: return true;
+    default:               return QPlatformIntegration::hasCapability(cap);
     }
 }
+// bool QAmigaIntegration::hasCapability(QPlatformIntegration::Capability cap) const
+// {
+//     switch (cap) {
+//     case ThreadedPixmaps: return true;
+//     case MultipleWindows: return true;
+//     case RhiBasedRendering: return true;
+//     case RasterGLSurface: return true;
+//     case OpenGL:           return true;
+//     case ThreadedOpenGL:   return false;  // set true only if you know it's safe
+//     case WindowManagement: return true;
+//     default: return QPlatformIntegration::hasCapability(cap);
+//     }
+// }
 
 QPlatformWindow *QAmigaIntegration::createPlatformWindow(QWindow *window) const
 {
-    char *env = getenv("QT6AMIGA_OPENGL");
-    bool useOpenGL = (env && env[0] == '1') || window->surfaceType() == QWindow::OpenGLSurface;
     QPlatformWindow *w = new QAmigaWindow(window, m_windowFrameMarginsEnabled);
-    if(useOpenGL)
+
+    // Only upgrade plain raster windows, and only when asked to.
+    const char *env = getenv("QT6AMIGA_OPENGL");
+    if (env && env[0] == '1' && window->surfaceType() == QSurface::RasterSurface)
         window->setSurfaceType(QSurface::RasterGLSurface);
+
     w->requestActivateWindow();
     return w;
 }
 
 QPlatformBackingStore *QAmigaIntegration::createPlatformBackingStore(QWindow *window) const
 {
-    char *env = getenv("QT6AMIGA_OPENGL");
-    bool useOpenGL = env && env[0] == '1';
-    if(window->surfaceType() == QWindow::OpenGLSurface || useOpenGL) {
-        window->setSurfaceType(QSurface::RasterGLSurface);
+    const char *env = getenv("QT6AMIGA_OPENGL");
+    const bool forceGL = env && env[0] == '1';
+
+    if (window->surfaceType() == QSurface::RasterGLSurface || forceGL) {
+        if (window->surfaceType() == QSurface::RasterSurface)
+            window->setSurfaceType(QSurface::RasterGLSurface);
         return new QAmigaGLBackingStore(window);
     }
     return new QAmigaBackingStore(window);

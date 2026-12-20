@@ -20,5 +20,6 @@ QSize Button::sizeHint() const
     size.rheight() += 20;
     size.rwidth() = qMax(size.width(), size.height());
     return size;
+    return QSize(10,10);
 }
 //! [2]
