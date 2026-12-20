@@ -63,3 +63,6 @@ if(OHOS)
     add_subdirectory(ohos)
 endif()
 
+if(AMIGA)
+    add_subdirectory(amiga)
+endif()
