@@ -98,8 +98,34 @@ static inline int timespecToMillisecs(const struct timespec *ts)
 // defined in qpoll.cpp
 int qt_poll(struct pollfd *fds, nfds_t nfds, const struct timespec *timeout_ts);
 
+#ifdef __amigaos4__
+
+#include <proto/dos.h>
+extern "C" void qt_amiga_reap_children();
+
+static inline int qt_ppoll(struct pollfd *fds, nfds_t nfds, const struct timespec *timeout_ts,
+             const sigset_t *sigmask)
+{
+    Q_UNUSED(sigmask);
+    int timeout_ms = -1;
+    if (timeout_ts) {
+        qint64 ms = qint64(timeout_ts->tv_sec) * 1000 + (timeout_ts->tv_nsec + 999999) / 1000000;
+        timeout_ms = int(qMin<qint64>(ms, INT_MAX));
+    }
+    uint32_t _signals = SIGF_CHILD;
+    int ret = waitpoll(fds, nfds, timeout_ms, &_signals);
+    if (_signals & SIGF_CHILD) {
+        qt_amiga_reap_children();
+        ret = poll(fds, nfds, 0);   // report the death pipe(s) that just became ready
+    }
+    return ret;
+}
+
+#endif // __amigaos4__
+
 static inline int qt_ppoll(struct pollfd *fds, nfds_t nfds, const struct timespec *timeout_ts)
 {
+    /* ...original body... */
 #if QT_CONFIG(poll_ppoll) || QT_CONFIG(poll_pollts)
     return ::ppoll(fds, nfds, timeout_ts, nullptr);
 #elif QT_CONFIG(poll_poll)
@@ -110,7 +136,6 @@ static inline int qt_ppoll(struct pollfd *fds, nfds_t nfds, const struct timespe
     // configure.json reports an error when everything is not available
 #endif
 }
-
 
 /*!
     \internal

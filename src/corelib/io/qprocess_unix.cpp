@@ -154,6 +154,82 @@ static void change_sigpipe(decltype(SIG_DFL) new_handler)
 }
 } // namespace QtVforkSafe
 
+// adtools: AmigaOS 4 (clib4) child tracking
+#ifdef __amigaos4__
+#include <sys/wait.h>
+#include <vector>
+
+namespace {
+struct AmigaChild
+{
+    pid_t pid;
+    int readFd;     // handed to QProcessPrivate as "forkfd"
+    int writeFd;    // written to and closed when the child has exited
+    int status;
+    bool done;
+};
+
+static QBasicMutex amigaChildMutex;
+
+std::vector<AmigaChild> &amigaChildren()
+{
+    static std::vector<AmigaChild> children;
+    return children;
+}
+} // namespace
+
+// Called from qt_ppoll() when SIGF_CHILD has been received.
+extern "C" void qt_amiga_reap_children()
+{
+    const auto locker = qt_scoped_lock(amigaChildMutex);
+    for (AmigaChild &c : amigaChildren()) {
+        if (c.done)
+            continue;
+        int st = 0;
+        pid_t r = waitpid(c.pid, &st, WNOHANG);
+        if (r == 0)
+            continue;                       // still running
+        if (r < 0 && errno == EINTR)
+            continue;
+        // r < 0 otherwise (ECHILD): already reaped elsewhere; assume exit 0
+        c.status = (r == c.pid) ? st : 0;
+        c.done = true;
+        char b = 1;
+        qt_safe_write(c.writeFd, &b, 1);
+        qt_safe_close(c.writeFd);
+        c.writeFd = -1;
+    }
+}
+
+static bool qt_amiga_register_child(pid_t pid, int *readFd)
+{
+    int p[2] = { -1, -1 };
+    if (qt_safe_pipe(p) != 0)
+        return false;
+    const auto locker = qt_scoped_lock(amigaChildMutex);
+    amigaChildren().push_back({ pid, p[0], p[1], 0, false });
+    *readFd = p[0];
+    return true;
+}
+
+// Removes the entry belonging to readFd (does not close readFd itself).
+static void qt_amiga_collect_child(int readFd, int *status)
+{
+    const auto locker = qt_scoped_lock(amigaChildMutex);
+    auto &v = amigaChildren();
+    for (auto it = v.begin(); it != v.end(); ++it) {
+        if (it->readFd != readFd)
+            continue;
+        if (status)
+            *status = it->status;
+        if (it->writeFd >= 0)
+            qt_safe_close(it->writeFd);
+        v.erase(it);
+        return;
+    }
+}
+#endif // __amigaos4__
+
 static int opendirfd(QByteArray encodedName)
 {
     // We append "/." to the name to ensure that the directory is actually
@@ -517,6 +593,10 @@ void QProcessPrivate::cleanup()
     stateNotifier = nullptr;
     destroyPipe(childStartedPipe);
     pid = 0;
+#ifdef __amigaos4__
+    if (forkfd != -1)
+        qt_amiga_collect_child(forkfd, nullptr);
+#endif
     if (forkfd != -1) {
         qt_safe_close(forkfd);
         forkfd = -1;
@@ -739,6 +819,116 @@ Q_AUTOTEST_EXPORT bool _qprocessUsingVfork() noexcept
 }
 #endif
 
+#ifdef __amigaos4__
+static pid_t qt_amiga_spawn(const QString &program, const QStringList &arguments,
+                           const QString &workingDirectory,
+                           const QProcessEnvironmentPrivate *environment,
+                           int fdIn, int fdOut, int fdErr, int *err)
+{
+    QString resolved = program;
+    if (!resolved.contains(u'/') && !resolved.contains(u':')) {
+        const QString found = QStandardPaths::findExecutable(resolved);
+        if (!found.isEmpty())
+            resolved = found;
+    }
+
+    QChildProcess::CharPointerList argv(resolved, arguments);
+    QChildProcess::CharPointerList envp(environment);
+    char **env = envp.pointers ? envp.pointers.get() : nullptr; // clib4: "deltaenv"
+    const QByteArray cwd = QFile::encodeName(workingDirectory);
+
+    // -1 means "forward the parent's channel"
+    if (fdIn < 0)  fdIn  = STDIN_FILENO;
+    if (fdOut < 0) fdOut = STDOUT_FILENO;
+    if (fdErr < 0) fdErr = STDERR_FILENO;
+
+    pid_t child = spawnvpe(argv[0], const_cast<const char **>(argv.pointers.get()), env,
+                           cwd.isEmpty() ? nullptr : cwd.constData(),
+                           fdIn, fdOut, fdErr);
+    if (child <= 0) {
+        *err = errno;
+        return -1;
+    }
+    return child;
+}
+
+void QProcessPrivate::startProcess()
+{
+    Q_Q(QProcess);
+    q->setProcessState(QProcess::Starting);
+
+    if (!openChannels()) {
+        Q_ASSERT(!errorString.isEmpty());
+        cleanup();
+        return;
+    }
+
+    if (qt_create_pipe(childStartedPipe) != 0) {
+        setErrorAndEmit(QProcess::FailedToStart, "pipe: "_L1 + qt_error_string(errno));
+        cleanup();
+        return;
+    }
+
+    if (threadData.loadRelaxed()->hasEventDispatcher()) {
+        stateNotifier = new QSocketNotifier(childStartedPipe[0],
+                                            QSocketNotifier::Read, q);
+        QObject::connect(stateNotifier, SIGNAL(activated(QSocketDescriptor)),
+                         q, SLOT(_q_startupNotification()));
+    }
+
+    // child-side ends of the channels
+    int fdIn  = stdinChannel.pipe[0];
+    int fdOut = stdoutChannel.pipe[1];
+    int fdErr = stderrChannel.pipe[1];
+    if (fdErr < 0 && processChannelMode == QProcess::MergedChannels)
+        fdErr = fdOut >= 0 ? fdOut : int(STDOUT_FILENO);
+
+    int spawnErrno = 0;
+    pid = qt_amiga_spawn(program, arguments, workingDirectory,
+                         environmentPrivate(), fdIn, fdOut, fdErr, &spawnErrno);
+    if (pid <= 0) {
+        q->setProcessState(QProcess::NotRunning);
+        setErrorAndEmit(QProcess::FailedToStart,
+            QProcess::tr("Resource error (spawn failure): %1").arg(qt_error_string(spawnErrno)));
+        cleanup();
+        return;
+    }
+
+    if (!qt_amiga_register_child(pid, &forkfd)) {
+        setErrorAndEmit(QProcess::FailedToStart, "pipe: "_L1 + qt_error_string(errno));
+        cleanup();
+        return;
+    }
+    // The child may already be gone and its SIGF_CHILD already delivered.
+    qt_amiga_reap_children();
+
+    // parent: close the ends we don't use and make the others non-blocking
+    qt_safe_close(childStartedPipe[1]);
+    childStartedPipe[1] = -1;
+
+    if (stdinChannel.pipe[0] != -1) {
+        qt_safe_close(stdinChannel.pipe[0]);
+        stdinChannel.pipe[0] = -1;
+    }
+    if (stdinChannel.pipe[1] != -1)
+        ::fcntl(stdinChannel.pipe[1], F_SETFL, ::fcntl(stdinChannel.pipe[1], F_GETFL) | O_NONBLOCK);
+
+    if (stdoutChannel.pipe[1] != -1) {
+        qt_safe_close(stdoutChannel.pipe[1]);
+        stdoutChannel.pipe[1] = -1;
+    }
+    if (stdoutChannel.pipe[0] != -1)
+        ::fcntl(stdoutChannel.pipe[0], F_SETFL, ::fcntl(stdoutChannel.pipe[0], F_GETFL) | O_NONBLOCK);
+
+    if (stderrChannel.pipe[1] != -1) {
+        qt_safe_close(stderrChannel.pipe[1]);
+        stderrChannel.pipe[1] = -1;
+    }
+    if (stderrChannel.pipe[0] != -1)
+        ::fcntl(stderrChannel.pipe[0], F_SETFL, ::fcntl(stderrChannel.pipe[0], F_GETFL) | O_NONBLOCK);
+}
+
+#else
 void QProcessPrivate::startProcess()
 {
     Q_Q(QProcess);
@@ -825,6 +1015,8 @@ void QProcessPrivate::startProcess()
     if (stderrChannel.pipe[0] != -1)
         ::fcntl(stderrChannel.pipe[0], F_SETFL, ::fcntl(stderrChannel.pipe[0], F_GETFL) | O_NONBLOCK);
 }
+#endif // __amigaos4__
+
 
 Q_NORETURN void
 failChildProcess(const QProcessPrivate *d, const char *description, int code) noexcept
@@ -1321,6 +1513,30 @@ bool QProcessPrivate::waitForFinished(const QDeadlineTimer &deadline)
     return false;
 }
 
+#ifdef __amigaos4__
+void QProcessPrivate::waitForDeadChild()
+{
+    Q_ASSERT(forkfd != -1);
+
+    int status = 0;
+    qt_amiga_collect_child(forkfd, &status);
+
+    // ADJUST if clib4's waitpid() does not return POSIX-encoded status
+    if (WIFEXITED(status)) {
+        exitCode = WEXITSTATUS(status);
+        exitStatus = QProcess::NormalExit;
+    } else {
+        exitCode = status;
+        exitStatus = QProcess::CrashExit;
+    }
+
+    delete stateNotifier;
+    stateNotifier = nullptr;
+    qt_safe_close(forkfd);
+    forkfd = -1;
+}
+
+#else
 void QProcessPrivate::waitForDeadChild()
 {
 #ifndef __amigaos4__
@@ -1347,7 +1563,36 @@ void QProcessPrivate::waitForDeadChild()
 #endif
 #endif //__amigaos4__
 }
+#endif // __amigaos4__
 
+
+#ifdef __amigaos4__
+bool QProcessPrivate::startDetached(qint64 *pid)
+{
+    if (!openChannelsForDetached()) {
+        closeChannels();
+        return false;
+    }
+
+    int spawnErrno = 0;
+    pid_t childPid = qt_amiga_spawn(program, arguments, workingDirectory,
+                                    environmentPrivate(),
+                                    stdinChannel.pipe[0], stdoutChannel.pipe[1],
+                                    stderrChannel.pipe[1], &spawnErrno);
+    closeChannels();
+
+    if (childPid <= 0) {
+        if (pid)
+            *pid = -1;
+        setErrorAndEmit(QProcess::FailedToStart, "spawn: "_L1 + qt_error_string(spawnErrno));
+        return false;
+    }
+    if (pid)
+        *pid = childPid;
+    return true;
+}
+
+#else
 bool QProcessPrivate::startDetached(qint64 *pid)
 {
     AutoPipe startedPipe, pidPipe;
@@ -1429,6 +1674,8 @@ bool QProcessPrivate::startDetached(qint64 *pid)
     }
     return success;
 }
+#endif // __amigaos4__
+
 
 #endif // QT_CONFIG(process)
 

@@ -12,6 +12,9 @@ cmake \
 -DQT_QMAKE_TARGET_MKSPEC=amiga-g++ \
 -DUNIX=1 -DAMIGA=1 \
 -DFEATURE_stack_protector=OFF \
+-DFEATURE_system_zlib=OFF \
+-DFEATURE_system_harfbuzz=OFF \
+-DFEATURE_system_freetype=OFF \
 -DQT_FEATURE_dlopen=ON \
 -DQT_FEATURE_thread=ON \
 -DQT_FEATURE_network=ON \
@@ -30,7 +33,8 @@ cmake \
 -DQT_FEATURE_icu=ON \
 -DQT_FEATURE_libudev=OFF \
 -DQT_FEATURE_evdev=OFF \
--DQT_FEATURE_pcre2=ON -DQT_FEATURE_system_pcre2=ON \
+-DQT_FEATURE_pcre2=ON \
+-DQT_FEATURE_system_pcre2=ON \
 -DQT_FEATURE_sql_odbc=OFF \
 -DQT_FEATURE_system_sqlite=OFF \
 -DQT_FEATURE_qml_debug=OFF \
@@ -45,10 +49,9 @@ cmake \
 -DOPENGL_INCLUDE_DIR="/opt/ppc-amigaos/ppc-amigaos/SDK/local/common/include" \
 -DOPENGL_gl_LIBRARY="/opt/ppc-amigaos/ppc-amigaos/SDK/local/common/lib/libGL.a" \
 -DBUILD_SHARED_LIBS=ON \
+-DQT_BUILD_EXAMPLES=ON \
 -DQT_BUILD_TOOLS_WHEN_CROSSCOMPILING=OFF \
 -DINSTALL_QMLDIR=/qt6-amiga/qml \
 ..
 
-#-DQT_BUILD_EXAMPLES=ON \
-#/amiga-qt6
 # -Wl,--verbose
