@@ -8,12 +8,12 @@
 
 #include <proto/exec.h>
 #include <proto/intuition.h>
-#include <mesa/mesa_defs.h>      // MESA_TODO: check the actual include path
-// #include <interfaces/mesa.h>  // MESA_TODO: interface header with IMesa
+#include <proto/mesa.h>     // the header you just sent (adjust the path if needed)
 
 QT_BEGIN_NAMESPACE
 
-class QAmigaWindow;
+extern struct Library *MesaBase;
+extern struct MesaIFace *IMesa;
 
 class QAmigaOpenGLContext : public QPlatformOpenGLContext
 {
@@ -32,16 +32,26 @@ public:
     MesaContext mesaContext() const { return m_ctx; }
 
 private:
+    MesaDrawable createDrawable(struct Window *win);
     MesaDrawable drawableFor(QPlatformSurface *surface);
-    void releaseDrawable();
+    void destroyWindowDrawable();
 
     QOpenGLContext *m_context = nullptr;
     QSurfaceFormat m_format;
     MesaContext m_ctx = nullptr;
-    MesaDrawable m_drawable = nullptr;
-    QPlatformSurface *m_surface = nullptr;
+
+    // Hidden window + drawable the context is created against. Also used for
+    // surfaces that have no native window (e.g. QOffscreenSurface without a handle).
+    struct Window *m_dummyWindow = nullptr;
+    MesaDrawable m_dummyDrawable = nullptr;
+
+    // Drawable for the most recent real window surface
+    MesaDrawable m_windowDrawable = nullptr;
     struct Window *m_boundWindow = nullptr;
-    struct Window *m_dummyWindow = nullptr;   // for offscreen/dummy surfaces
+    bool m_dirty = false;            // set when Mesa reports DRAWABLE_CHANGED
+
+    MesaDrawable m_activeDrawable = nullptr;   // what swapBuffers should present
+    bool m_isCurrent = false;
 
     static int s_refCount;
 };
