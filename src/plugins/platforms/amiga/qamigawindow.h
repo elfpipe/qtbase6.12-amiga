@@ -75,6 +75,7 @@ public:
     
     void setGeometry(const QRect &rect) override;
     void setWindowState(Qt::WindowStates states) override;
+    void propagateSizeHints() override;          // new
 
     void setWindowTitle(const QString &title) override;
 
@@ -90,6 +91,7 @@ public:
 private:
     void setFrameMarginsEnabled(bool enabled);
     void setGeometryImpl(const QRect &rect);
+    void applySizeLimits();                      // new
 
     QRect m_normalGeometry;
     QMargins m_margins;

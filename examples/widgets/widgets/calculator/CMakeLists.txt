@@ -1,28 +1,22 @@
-cmake_minimum_required(VERSION 3.21)
+# Copyright (C) 2022 The Qt Company Ltd.
+# SPDX-License-Identifier: LicenseRef-Qt-Commercial OR BSD-3-Clause
 
+cmake_minimum_required(VERSION 3.16)
 project(calculator LANGUAGES CXX)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets QUIET)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
 
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
+qt_standard_project_setup()
 
-set(QT_NO_PRIVATE_MODULE_WARNING ON)
-set(QT_SKIP_AUTO_PLUGIN_INCLUSION ON)   # applies to static plugin linking
-
-set(CMAKE_AUTOMOC ON)
-
-add_executable(calculator
+qt_add_executable(calculator
+    button.cpp button.h
+    calculator.cpp calculator.h
     main.cpp
-    calculator.cpp
-    calculator.h
-    button.c
-    button.h)
+)
 
 set_target_properties(calculator PROPERTIES
-    AUTOMOC ON
-    AUTOUIC ON
-    AUTORCC ON
+    WIN32_EXECUTABLE TRUE
+    MACOSX_BUNDLE TRUE
 )
 
 target_link_libraries(calculator PRIVATE
@@ -30,3 +24,16 @@ target_link_libraries(calculator PRIVATE
     Qt6::Gui
     Qt6::Widgets
 )
+
+install(TARGETS calculator
+    BUNDLE  DESTINATION .
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+)
+
+qt_generate_deploy_app_script(
+    TARGET calculator
+    OUTPUT_SCRIPT deploy_script
+    NO_UNSUPPORTED_PLATFORM_ERROR
+)
+install(SCRIPT ${deploy_script})

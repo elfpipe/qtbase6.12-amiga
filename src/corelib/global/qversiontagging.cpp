@@ -22,14 +22,14 @@ extern "C" {
 //
 // [1] https://sourceware.org/binutils/docs/as/Symver.html
 
-#if defined(Q_CC_GNU) && defined(Q_OF_ELF) && !defined(QT_STATIC)
+#if defined(Q_CC_GNU) && defined(Q_OF_ELF) && !defined(QT_STATIC) && !defined(__amigaos4__)
 #  define make_versioned_symbol2(sym, m, n, separator)     \
     Q_CORE_EXPORT extern __attribute__((alias("_" SSYM))) const char sym ## _ ## m ## _ ## n; \
     asm(".symver " QT_STRINGIFY(sym) "_" QT_STRINGIFY(m) "_" QT_STRINGIFY(n) ", " \
         QT_STRINGIFY(sym) separator "Qt_" QT_STRINGIFY(m) "." QT_STRINGIFY(n))
 
 extern const char QT_MANGLE_NAMESPACE(_qt_version_tag) = 0;
-#elif __has_attribute(alias) && !defined(Q_OS_DARWIN)
+#elif __has_attribute(alias) && !defined(Q_OS_DARWIN) && !defined(__amigaos4__)
 #  define make_versioned_symbol2(sym, m, n, separator)     \
     Q_CORE_EXPORT extern __attribute__((alias(SSYM))) const char sym ## _ ## m ## _ ## n
 extern const char SYM = 0;

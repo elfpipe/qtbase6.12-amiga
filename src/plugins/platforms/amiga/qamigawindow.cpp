@@ -115,8 +115,8 @@ void QAmigaWindow::openWindow()
         WA_Top, rect.y(),
         WA_Width, rect.width(),
         WA_Height, rect.height(),  
-        WA_MaxWidth, 1920,
-        WA_MaxHeight, 1080,
+        // WA_MaxWidth, 1920,
+        // WA_MaxHeight, 1080,
 
         WA_IDCMP, IDCMP_CLOSEWINDOW|IDCMP_NEWSIZE|IDCMP_CHANGEWINDOW|IDCMP_MOUSEBUTTONS|IDCMP_MOUSEMOVE|IDCMP_EXTENDEDMOUSE|IDCMP_RAWKEY|IDCMP_REFRESHWINDOW,
         WA_Flags, ( frameless ? 0 : WFLG_SIZEGADGET | WFLG_DRAGBAR | WFLG_DEPTHGADGET    | WFLG_CLOSEGADGET ) | WFLG_ACTIVATE,
@@ -132,7 +132,9 @@ void QAmigaWindow::openWindow()
         WA_BackFill, LAYERS_NOBACKFILL,
         WA_SimpleRefresh, TRUE,
 
-        TAG_DONE );
+        TAG_DONE);
+ 
+    applySizeLimits();     // new
 }
 
 void QAmigaWindow::closeWindow()
@@ -141,6 +143,38 @@ void QAmigaWindow::closeWindow()
         IIntuition->CloseWindow(m_intuitionWindow);
         m_intuitionWindow = 0;
     }
+}
+void QAmigaWindow::propagateSizeHints()
+{
+    applySizeLimits();
+}
+
+void QAmigaWindow::applySizeLimits()
+{
+    if (!m_intuitionWindow)
+        return;
+
+    // Qt's sizes are client sizes, Intuition's limits are outer sizes.
+    // Use the real borders of the opened window (0 when borderless).
+    const int extraW = m_intuitionWindow->BorderLeft + m_intuitionWindow->BorderRight;
+    const int extraH = m_intuitionWindow->BorderTop  + m_intuitionWindow->BorderBottom;
+
+    const QSize minSize = window()->minimumSize();
+    const QSize maxSize = window()->maximumSize();
+
+    // 0 means "leave unchanged" to WindowLimits(), so clamp minimums to 1.
+    LONG minW = max(1, minSize.width()  + extraW);
+    LONG minH = max(1, minSize.height() + extraH);
+
+    // ~0 means "as large as possible" to Intuition.
+    ULONG maxW = (maxSize.width()  >= QWINDOWSIZE_MAX) ? (ULONG)~0 : (ULONG)(maxSize.width()  + extraW);
+    ULONG maxH = (maxSize.height() >= QWINDOWSIZE_MAX) ? (ULONG)~0 : (ULONG)(maxSize.height() + extraH);
+
+    // Keep the range sane if Qt ever reports min > max.
+    if (maxW != (ULONG)~0 && maxW < (ULONG)minW) maxW = minW;
+    if (maxH != (ULONG)~0 && maxH < (ULONG)minH) maxH = minH;
+
+    IIntuition->WindowLimits(m_intuitionWindow, minW, minH, maxW, maxH);
 }
 
 void QAmigaWindow::setGeometry(const QRect &rect)
